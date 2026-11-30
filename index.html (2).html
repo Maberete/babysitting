@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mes heures de baby-sitting</title>
+<style>
+:root{--bg:#faf7f2;--card:#fff;--text:#2b2623;--muted:#7a716a;--accent:#d9622b;--accent-text:#fff;--border:#e8e0d6;--danger:#b3261e;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#1b1815;--card:#26221e;--text:#f1ebe4;--muted:#a79d93;--accent:#f08a54;--accent-text:#1b1815;--border:#3a342e;--danger:#ff8a80;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#1b1815;--card:#26221e;--text:#f1ebe4;--muted:#a79d93;--accent:#f08a54;--accent-text:#1b1815;--border:#3a342e;--danger:#ff8a80;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.4}
+main{max-width:520px;margin:0 auto;padding:16px}
+h1{font-size:1.3rem;margin:4px 0 14px}
+h2{font-size:1rem;margin:0 0 10px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px;margin-bottom:14px}
+.nav{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.nav button{width:40px;height:40px;font-size:1.2rem}
+.nav strong{text-transform:capitalize}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{background:var(--bg);border-radius:10px;padding:10px}
+.stat span{display:block;color:var(--muted);font-size:.8rem}
+.stat b{font-size:1.4rem}
+label{display:block;font-size:.8rem;color:var(--muted);margin-bottom:3px}
+input{width:100%;padding:10px;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--text);font-size:1rem}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+.field{margin-bottom:10px}
+button{border:1px solid var(--border);background:var(--card);color:var(--text);border-radius:10px;padding:10px 14px;font-size:1rem;cursor:pointer}
+button.primary{background:var(--accent);color:var(--accent-text);border-color:var(--accent);width:100%;font-weight:600}
+.item{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--border)}
+.item:first-of-type{border-top:0}
+.item .d{min-width:46px;color:var(--muted);font-size:.85rem}
+.item .m{flex:1;min-width:0}
+.item .m small{display:block;color:var(--muted)}
+.item .a{text-align:right;font-weight:600;white-space:nowrap}
+.del{background:none;border:0;color:var(--danger);padding:6px;font-size:1.1rem}
+.empty{color:var(--muted);text-align:center;padding:10px}
+.fam{display:flex;justify-content:space-between;padding:6px 0}
+textarea{width:100%;height:120px;margin-top:10px;border:1px solid var(--border);border-radius:10px;padding:8px;background:var(--bg);color:var(--text);font-size:.85rem}
+.hint{color:var(--muted);font-size:.8rem;margin-top:8px}
+</style>
+</head>
+<body>
+<main>
+  <h1>🧸 Mes heures de baby-sitting</h1>
+
+  <div class="card">
+    <div class="nav">
+      <button id="prev" aria-label="Mois précédent">‹</button>
+      <strong id="monthLabel"></strong>
+      <button id="next" aria-label="Mois suivant">›</button>
+    </div>
+    <div class="stats">
+      <div class="stat"><span>Heures</span><b id="totH">0h00</b></div>
+      <div class="stat"><span>À recevoir</span><b id="totE">0,00 €</b></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Ajouter une garde</h2>
+    <div class="row2">
+      <div><label for="date">Date</label><input type="date" id="date"></div>
+      <div><label for="rate">Tarif (€/h)</label><input type="number" id="rate" step="0.5" min="0" inputmode="decimal"></div>
+    </div>
+    <div class="field"><label for="family">Famille</label><input id="family" list="fams" placeholder="Ex. Famille Martin"><datalist id="fams"></datalist></div>
+    <div class="row2">
+      <div><label for="start">Début</label><input type="time" id="start" value="18:00"></div>
+      <div><label for="end">Fin</label><input type="time" id="end" value="22:00"></div>
+    </div>
+    <button class="primary" id="add">Enregistrer la garde</button>
+  </div>
+
+  <div class="card">
+    <h2>Gardes du mois</h2>
+    <div id="list"></div>
+  </div>
+
+  <div class="card">
+    <h2>Par famille</h2>
+    <div id="byFam"></div>
+    <button id="exp" style="margin-top:10px;width:100%">Copier le récap du mois</button>
+    <textarea id="out" hidden readonly></textarea>
+    <p class="hint">Les données restent enregistrées sur cet appareil. Pense à copier ton récap en fin de mois.</p>
+  </div>
+</main>
+
+<script>
+const KEY = 'babysitting-v1';
+let S = { sessions: [], rate: 12 };
+try { const r = localStorage.getItem(KEY); if (r) S = Object.assign(S, JSON.parse(r)); } catch (e) {}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+
+const $ = id => document.getElementById(id);
+const pad = n => String(n).padStart(2, '0');
+function today() { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+let month = today().slice(0, 7);
+
+function mins(s, e) {
+  const [a, b] = s.split(':').map(Number), [c, d] = e.split(':').map(Number);
+  let m = (c * 60 + d) - (a * 60 + b);
+  if (m <= 0) m += 1440;
+  return m;
+}
+const fmt = m => Math.floor(m / 60) + 'h' + pad(m % 60);
+const euro = x => x.toFixed(2).replace('.', ',') + ' €';
+const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const amount = s => mins(s.start, s.end) / 60 * s.rate;
+
+function shiftMonth(n) {
+  const [y, m] = month.split('-').map(Number);
+  const d = new Date(y, m - 1 + n, 1);
+  month = d.getFullYear() + '-' + pad(d.getMonth() + 1);
+  render();
+}
+
+function render() {
+  const [y, m] = month.split('-').map(Number);
+  $('monthLabel').textContent = new Date(y, m - 1, 1).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+  const list = S.sessions.filter(s => s.date.startsWith(month)).sort((a, b) => b.date.localeCompare(a.date) || b.start.localeCompare(a.start));
+  let tm = 0, te = 0; const fams = {};
+  list.forEach(s => {
+    const mm = mins(s.start, s.end), ee = amount(s);
+    tm += mm; te += ee;
+    const f = fams[s.family] || (fams[s.family] = { m: 0, e: 0 });
+    f.m += mm; f.e += ee;
+  });
+  $('totH').textContent = fmt(tm);
+  $('totE').textContent = euro(te);
+  $('list').innerHTML = list.length ? list.map(s => {
+    const [yy, mo, dd] = s.date.split('-');
+    return '<div class="item"><div class="d">' + dd + '/' + mo + '</div><div class="m">' + esc(s.family) +
+      '<small>' + s.start + ' – ' + s.end + ' · ' + fmt(mins(s.start, s.end)) + ' à ' + String(s.rate).replace('.', ',') + ' €/h</small></div>' +
+      '<div class="a">' + euro(amount(s)) + '</div><button class="del" data-id="' + s.id + '" aria-label="Supprimer">✕</button></div>';
+  }).join('') : '<div class="empty">Aucune garde ce mois-ci</div>';
+  const names = Object.keys(fams);
+  $('byFam').innerHTML = names.length ? names.map(n =>
+    '<div class="fam"><span>' + esc(n) + ' · ' + fmt(fams[n].m) + '</span><b>' + euro(fams[n].e) + '</b></div>').join('') :
+    '<div class="empty">Rien à afficher</div>';
+  const all = [...new Set(S.sessions.map(s => s.family))];
+  $('fams').innerHTML = all.map(n => '<option value="' + esc(n) + '">').join('');
+}
+
+$('prev').onclick = () => shiftMonth(-1);
+$('next').onclick = () => shiftMonth(1);
+$('date').value = today();
+$('rate').value = S.rate;
+
+$('add').onclick = () => {
+  const date = $('date').value, family = $('family').value.trim(), start = $('start').value, end = $('end').value;
+  const rate = parseFloat($('rate').value);
+  if (!date || !family || !start || !end || isNaN(rate)) { alert('Complète tous les champs.'); return; }
+  S.rate = rate;
+  S.sessions.push({ id: Date.now().toString(36), date, family, start, end, rate });
+  save();
+  month = date.slice(0, 7);
+  $('family').value = '';
+  render();
+};
+
+$('list').onclick = e => {
+  const id = e.target.dataset && e.target.dataset.id;
+  if (!id) return;
+  if (confirm('Supprimer cette garde ?')) { S.sessions = S.sessions.filter(s => s.id !== id); save(); render(); }
+};
+
+$('exp').onclick = () => {
+  const list = S.sessions.filter(s => s.date.startsWith(month)).sort((a, b) => a.date.localeCompare(b.date));
+  let tm = 0, te = 0;
+  const lines = list.map(s => {
+    tm += mins(s.start, s.end); te += amount(s);
+    const [y, m, d] = s.date.split('-');
+    return d + '/' + m + ' – ' + s.family + ' – ' + s.start + ' à ' + s.end + ' (' + fmt(mins(s.start, s.end)) + ') – ' + euro(amount(s));
+  });
+  const txt = $('monthLabel').textContent + '\n' + lines.join('\n') + '\nTotal : ' + fmt(tm) + ' – ' + euro(te);
+  const o = $('out'); o.hidden = false; o.value = txt; o.select();
+  try { navigator.clipboard.writeText(txt); } catch (e) {}
+};
+
+render();
+</script>
+</body>
+</html>
